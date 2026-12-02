@@ -214,6 +214,7 @@ typedef struct {
 extern hid_session_t hid;
 void hid_session_end(void);             // config_hid.c: closes the web session (unsaved lighting undone); the page asked
 void hid_session_end_why(uint8_t why);  // ... for another reason (END_*)
+void rgb_idle_resume(void);             // v29c keymap.c: LEDs back from idle-off for a page edit / save
 void config_release_captures(void);     // v29 config_mode.c: knob / NET / CONF? captures let go (after an exit)
 bool config_net_shown(void);            // v29: network mode is on and not closing (the NET screen, its knob)
 bool config_net_bye_dismiss(void);      // v29 config_oled.c: a knob press while "NET off" shows: it goes (true)

@@ -98,16 +98,34 @@ function ledInput() {
   flushLed();
   render();
 }
+// v29c: the keyboard reads its saved lighting back as a start-up would (0xF6 0x1C 2: [19] 0x5A, [20] what
+// wouldn't come back). Older firmware doesn't say: then only the read-back of the settings is compared.
+const LED_SAVE_PARTS = [[1, "background / key-press effect"], [2, "key-press brightness / curve"], [4, "on/off, colour, brightness, speed"], [8, "effects at once / screensaver"], [16, "zones / underglow / idle time"]];
+function ledSaveProblem(d) {
+  if (d[19] !== 0x5a || !d[20]) return "";
+  return LED_SAVE_PARTS.filter(([b]) => d[20] & b).map(([, n]) => n).join(", ") || "code " + d[20];
+}
+async function ledSaveSteps() {
+  const ok = async (bytes) => { const d = await cmd(bytes); if (d[0] === 0xff) throw new Error("refused — reconnect"); return d; };
+  await ok([0x09]);
+  await ok([0xf6, 0x01, S.led.idle]);
+  await ok([0xf6, 0x07]);
+  const d = await ok([0xf6, 0x1c, 2]);
+  const bad = ledSaveProblem(d);
+  if (bad) throw new Error("the keyboard couldn't store: " + bad);
+  return d[19] === 0x5a;
+}
 async function ledSave() {
   try {
     if (!(await flushLed())) throw new Error("the lighting changes didn't reach the keyboard");
-    const d = await cmd([0x09]);
-    if (d[0] === 0xff) throw new Error("refused");
-    await cmd([0xf6, 0x01, S.led.idle]);
-    await cmd([0xf6, 0x07]);
-    await cmd([0xf6, 0x1c, 2]);
+    const want = { ...S.led };
+    const checked = await ledSaveSteps();
     await hidLoadLed();
-    toast("Lighting saved");
+    // Lights off: the effect choice doesn't matter (and "Off (dark)" alone is just off).
+    const keys = ["enable", "idle", "zone", "ugHue", "ugSat"].concat(want.enable ? ["base", "fxEffect", "hue", "sat", "val", "speed"] : [], S.led.ssOk ? SS_FIELDS : []);
+    const diff = keys.filter((k) => want[k] !== undefined && S.led[k] !== want[k]);
+    if (diff.length) throw new Error("the keyboard reports different values afterwards (" + diff.join(", ") + ")");
+    toast(checked ? "Lighting saved (checked: it comes back after unplugging)" : "Lighting saved");
   } catch (e) { toast("Not saved: " + e.message, true); }
   render();
 }

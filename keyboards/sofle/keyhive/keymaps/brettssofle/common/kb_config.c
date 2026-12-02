@@ -127,6 +127,10 @@ void kb_config_get(kb_config_t *c) {
     *c = cache;
 }
 
+void kb_config_read_saved(kb_config_t *c) {
+    kb_config_unpack(kb_read(), c);
+}
+
 void kb_config_set(const kb_config_t *c) {
     uint32_t raw = kb_config_pack(c);
     kb_config_unpack(raw, &cache); // what was stored (out-of-range values back to defaults)

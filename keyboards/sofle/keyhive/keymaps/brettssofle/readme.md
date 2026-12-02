@@ -394,7 +394,9 @@ the keyboard (EEPROM 3868–4063, 16 × 12 characters): that space comes off the
 end of Vial's macro buffer, now 1651 bytes instead of 1855 (v29b: 8 more for
 the settings word). A macro made in Vial reaching into those last 204 bytes
 would be cut short. Assign them from
-the picker's *My macros* group.
+the picker's *My macros* group. (v28 saved nothing here unless Vial was
+unlocked: Vial ignores macro writes while locked but answers as if done.
+Since v29c a session confirmed on the keyboard writes them itself.)
 
 **Shift pairs**: a key that sends something else with Shift held (e.g. `,`
 normally, `;` with Shift). They are Vial key overrides (32 slots, already in
@@ -819,6 +821,23 @@ clean), then the selected care action as a big icon with its name.
   buffer, 1887 → 1855 bytes, so nothing else moves and settings survive):
   every 10 minutes if something changed, and 15 s after care or a settings
   change, so a burst of clicks is one write.
+
+### Lighting saves (v29c)
+
+*Save* on the LEDs tab stores the lighting and then asks the keyboard to read
+it back the way a start-up does (0xF6 0x1C 2: status bytes 19–20). It says
+*Lighting saved (checked…)* only when everything will come back after
+unplugging; otherwise *Not saved* and which part (background / key-press
+effect, key-press brightness, on/off and colour, effects at once /
+screensaver, zones). Restoring a backup does the same.
+
+Fixed in v29c (Brett: "isn't saving last config for led after I hit save"):
+since v27 the saved lighting record failed its own check at every start-up
+(the check included the effect cap, which that record doesn't hold), so the
+background, key-press effect and their settings came back as the defaults
+after a power cut. Also: a save while the idle timeout had the LEDs off could
+store "off"; any lighting change or save from the page now brings them back
+first.
 
 ### Backup and restore
 

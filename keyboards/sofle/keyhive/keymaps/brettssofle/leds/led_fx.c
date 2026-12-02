@@ -244,12 +244,29 @@ bool led_fx_set(const fx_settings_t *s) {
     return true;
 }
 
+// The saved lighting record as a start-up would read it. v29c: the record
+// holds no key-press brightness, curve or effect cap (they're stored
+// elsewhere), but valid() checks them; since v27 (the cap) every record
+// failed it, so each start-up fell back to the defaults (Brett, v29b: "isn't
+// saving last config for led after I hit save").
+static bool read_record(fx_settings_t *s) {
+    uint8_t p[8];
+    eeconfig_read_kb_datablock(p, LAYERS_EE_OFFSET, sizeof(p));
+    if (!unpack(p, s)) {
+        return false;
+    }
+    s->bright = 0;
+    s->curve  = FX_CURVE_BALANCED;
+    s->max    = FX_MAX_DEFAULT;
+    return valid(s);
+}
+
 static void load(void) {
     uint8_t p[8];
     eeconfig_read_kb_datablock(p, LAYERS_EE_OFFSET, sizeof(p));
     fx_settings_t s;
     bool          record = true;
-    if (unpack(p, &s) && valid(&s)) {
+    if (read_record(&s)) {
         fx = s;
     } else if (p[0] == LAYERS_EE_OLD && p[5] == (uint8_t)(LAYERS_EE_OLD + p[1] + p[2] + p[3] + p[4])) {
         // v6-v19 record: background + key-press effect + its colour.
@@ -295,6 +312,36 @@ void led_fx_save(void) {
     kc.fx_max = fx.max;
     kb_config_set(&kc);
     screensaver_save();
+}
+
+// v29c: after a save, read everything back as the next start-up will and
+// compare: 0 = all of it will come back, else LED_SAVE_* bits of what won't.
+uint8_t led_save_check(void) {
+    uint8_t       bad = 0;
+    fx_settings_t s;
+    if (!read_record(&s) || s.base != fx.base || s.effect != fx.effect || s.blend != fx.blend || s.colour != fx.colour || s.hue != fx.hue || s.sat != fx.sat ||
+        s.speed != fx.speed || s.width != fx.width || s.radius != fx.radius || s.fade != fx.fade || s.echoes != fx.echoes || s.dim != fx.dim) {
+        bad |= LED_SAVE_LIGHTING;
+    }
+    uint8_t b[2];
+    eeconfig_read_kb_datablock(b, BRIGHT_EE_OFFSET, sizeof(b));
+    if ((b[0] & 0x7F) != fx.bright || (uint8_t)(b[0] ^ b[1] ^ BRIGHT_EE_CHECK) != fx.curve + 1) {
+        bad |= LED_SAVE_BRIGHT;
+    }
+    rgb_config_t r;
+    eeconfig_read_rgb_matrix(&r);
+    if (!r.mode || r.enable != rgb_matrix_config.enable || r.mode != rgb_matrix_config.mode || r.hsv.h != rgb_matrix_config.hsv.h || r.hsv.s != rgb_matrix_config.hsv.s ||
+        r.hsv.v != rgb_matrix_config.hsv.v || r.speed != rgb_matrix_config.speed) {
+        bad |= LED_SAVE_RGB; // (mode 0 would make QMK reset it all to the defaults at start-up)
+    }
+    kb_config_t kc;
+    ss_settings_t ss;
+    screensaver_get(&ss);
+    kb_config_read_saved(&kc);
+    if (kc.fx_max != fx.max || kc.ss_after != ss.after || kc.ss_effect != ss.effect || kc.ss_hue != ss.hue || kc.ss_val != ss.val) {
+        bad |= LED_SAVE_KB;
+    }
+    return bad;
 }
 
 void led_layers_save(void) {

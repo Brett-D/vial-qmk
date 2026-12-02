@@ -193,8 +193,21 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 // Turn the LEDs off after the chosen idle time (config mode, LEDs tab)
 // without any key, encoder or trackpad activity, and restore the saved state on
 // the next input.
+static bool idle_off = false;
+
+// v29c: the config page is changing or saving the lighting. If the idle
+// timeout had switched the LEDs off, they come back as they are (not from
+// EEPROM: that would drop the page's preview), and it counts as activity, so
+// a save never stores the idle "off" as the setting.
+void rgb_idle_resume(void) {
+    set_activity_timestamps(timer_read32(), last_encoder_activity_time(), last_pointing_device_activity_time());
+    if (idle_off) {
+        rgb_matrix_enable_noeeprom();
+        idle_off = false;
+    }
+}
+
 static void rgb_idle_task(void) {
-    static bool idle_off = false;
     uint32_t    timeout  = user_config_rgb_idle_ms();
     bool        idle     = timeout && last_input_activity_elapsed() > timeout;
 

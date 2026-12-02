@@ -22,6 +22,9 @@ void led_layers_init(void); // keyboard_post_init_user (master loads the saved c
 void led_fx_get(fx_settings_t *s);
 bool led_fx_set(const fx_settings_t *s); // preview; false = not allowed (led_fx_table.h)
 void led_fx_save(void);
+// v29c: what a start-up would read back now; 0 = everything, else these bits.
+enum { LED_SAVE_LIGHTING = 1, LED_SAVE_BRIGHT = 2, LED_SAVE_RGB = 4, LED_SAVE_KB = 8, LED_SAVE_ZONE = 16 };
+uint8_t led_save_check(void);
 void led_fx_fire(uint8_t row, uint8_t col); // a ripple from that key, on both halves
 void led_fx_task(void);                     // master: settings / test ripples to the right half
 uint8_t led_fx_base(void);

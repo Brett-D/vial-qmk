@@ -73,6 +73,10 @@ void eeconfig_init_user(void) {
     eeconfig_update_user(uc.raw);
 }
 
+bool user_config_saved(void) {
+    return eeconfig_read_user() == uc.raw;
+}
+
 void user_config_init(void) {
     uc.raw = eeconfig_read_user();
     if (uc.version == 2) {

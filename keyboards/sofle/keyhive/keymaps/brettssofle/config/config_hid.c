@@ -149,8 +149,40 @@ void hid_session_end(void) {
     hid_session_end_why(END_PAGE);
 }
 
+#ifdef RGB_MATRIX_ENABLE
+// v29c: commands that change or save the lighting.
+static bool is_led_write(const uint8_t *d) {
+    if (d[0] == id_lighting_set_value || d[0] == id_lighting_save) {
+        return true;
+    }
+    if (d[0] != CFG_RAW_HID_ID) {
+        return false;
+    }
+    switch (d[1]) {
+        case CMD_LED_ENABLE:
+        case CMD_LOOK:
+        case CMD_SET_ZONE:
+        case CMD_SAVE_ZONE:
+        case CMD_LAYERS:
+        case CMD_LED_REVERT:
+            return true;
+        case CMD_LEDFX:
+            return d[2] >= 1 && d[2] <= 3;
+        case CMD_SSAVER:
+            return d[2] == 1;
+        default:
+            return false;
+    }
+}
+#endif
+
 static void cfg_raw_hid(uint8_t *data) {
     uint8_t arg = data[2];
+#ifdef RGB_MATRIX_ENABLE
+    if (is_led_write(data) && hid_writes_allowed()) {
+        rgb_idle_resume();
+    }
+#endif
     switch (data[1]) {
         case CMD_STATUS:
             if (hid.state == HS_ACTIVE) {
@@ -202,9 +234,20 @@ static void cfg_raw_hid(uint8_t *data) {
             } else if (arg == 4 && ok) {
                 led_fx_fire(data[3], data[4]);
             }
+            uint8_t check = 0xFF;
+            if (arg == 2 && ok) {
+                // v29c: read it all back as a start-up would ([19] 0x5A = checked, [20] what wouldn't come back).
+                uint8_t zone, hue, sat;
+                user_config_get_led_zone(&zone, &hue, &sat);
+                check = led_save_check() | (user_config_saved() && zone == zones.zone && hue == zones.hue && sat == zones.sat ? 0 : LED_SAVE_ZONE);
+            }
             led_fx_get(&s);
             uint8_t reply[16] = {led_effect_of(s.base), s.effect, s.blend, s.colour, s.hue, s.sat, s.speed, s.width, s.radius, s.fade, s.echoes, s.dim, (uint8_t)(arg == 0 || ok), s.bright, (uint8_t)(0x80 | s.curve), (uint8_t)(0x80 | s.max)};
             memcpy(&data[3], reply, sizeof(reply)); // [15] = done (0 = refused), [16] = key-press brightness (v21), [17] = 0x80 | curve (v25b), [18] = 0x80 | effects at once (v27)
+            if (check != 0xFF) {
+                data[19] = 0x5A;
+                data[20] = check;
+            }
             return;
         }
         case CMD_SSAVER: { // v27: [3] after, [4] effect, [5] bit 0 pet reactions over it, [6] hue, [7] sat, [8] brightness, [9] speed (levels: kb_config.h)
@@ -424,7 +467,20 @@ static void cfg_raw_hid(uint8_t *data) {
 bool via_command_kb(uint8_t *data, uint8_t length) {
     if (data[0] == CFG_RAW_HID_ID) {
         cfg_raw_hid(data);
+    } else if (data[0] == id_dynamic_keymap_macro_set_buffer && hid.state == HS_ACTIVE && !vial_unlocked) {
+        // v29c: Vial ignores macro writes until it's unlocked (and still
+        // answers as if done), so v28's macro editor saved nothing; a session
+        // confirmed on the keyboard is our unlock.
+        hid.time = timer_read32();
+        if (data[3] <= 28) {
+            dynamic_keymap_macro_set_buffer((data[1] << 8) | data[2], data[3], &data[4]);
+        }
     } else if (is_write_command(data)) {
+#ifdef RGB_MATRIX_ENABLE
+        if (is_led_write(data) && hid_writes_allowed()) {
+            rgb_idle_resume(); // a VIA lighting change / save
+        }
+#endif
         if (!hid_writes_allowed()) {
             data[0] = id_unhandled; // refused: no confirmed session
         } else {

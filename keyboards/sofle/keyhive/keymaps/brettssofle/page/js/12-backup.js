@@ -210,10 +210,7 @@ async function restoreApply() {
       prog("Lighting…");
       Object.assign(S.led, b.leds, { dirty: 1 });
       if (!(await flushLed())) throw new Error("the lighting didn't reach the keyboard");
-      await ok([0x09]);
-      await ok([0xf6, 0x01, S.led.idle]);
-      await ok([0xf6, 0x07]);
-      await ok([0xf6, 0x1c, 2]);
+      await ledSaveSteps(); // v29c: also checks it will come back after unplugging
     }
     if (want.has("ledMap")) {
       prog("LED map…");
