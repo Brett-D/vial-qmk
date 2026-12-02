@@ -90,7 +90,7 @@ Change these in `config.h` and rebuild:
 | `AUTO_MOUSE_TIME` | 650 ms | How long the Mouse layer stays on after you lift your finger |
 | `CIRQUE_PINNACLE_TIMEOUT` | 5 ms | Give up on a failed trackpad I2C transfer after this long |
 
-The I2C bus runs at QMK's 100 kHz default, like the original firmware.
+The I2C bus runs at QMK's RP2040 default, 400 kHz (checked in the built firmware; earlier notes here said 100 kHz, which was never set). If the trackpad or the right OLED is ever unreliable, add `#define I2C1_CLOCK_SPEED 100000` to `config.h` as the fallback.
 
 ### LED layout and calibration
 
@@ -350,7 +350,7 @@ echo rings 1.04 ms → 4 presses 0.62 ms); an LED send never waits for the last
 one to finish (it could busy-wait up to ~1.4 ms); and the pet's saves write
 only the bytes that changed (~5 instead of 31: every EEPROM write is flash
 programming with the whole chip stopped, and fewer log bytes make the ~100 ms
-wear-levelling rewrite ~3x rarer). The right OLED's I2C runs at QMK's 100 kHz: ~3.8 ms per 32-byte block while the screen changes (one block per pass, right half only; it doesn't hold up the split link, which the right half answers from its own thread).
+wear-levelling rewrite ~3x rarer). The right OLED's I2C runs at 400 kHz (QMK's RP2040 default): about 1 ms per 32-byte block while the screen changes (~3.8 ms at the 100 kHz fallback) (one block per pass, right half only; it doesn't hold up the split link, which the right half answers from its own thread).
 
 ### Keys, shortcuts, macros and shift pairs (v28)
 

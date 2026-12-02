@@ -64,9 +64,12 @@
 /* ---------------------------------------------------------------------------
  * I2C (Cirque on the left, OLED on the right; both on GP2 SDA / GP3 SCL)
  * ------------------------------------------------------------------------ */
-// Left at the 100 kHz default: 400 kHz made the trackpad unreliable on this
-// board, and the resulting I2C timeouts stalled the left half's main loop
-// (choppy cursor + stuttering left-half LEDs).
+// Clock: QMK's RP2040 default, 400 kHz (platforms/chibios/chibios_config.h;
+// verified in the built ELF: i2cconfig = 400000). Earlier comments here said
+// 100 kHz, but no version ever set it. If the trackpad or the right OLED is
+// ever unreliable, the fallback is:
+//   #define I2C1_CLOCK_SPEED 100000
+// (slower Cirque reads and OLED updates, ~4x longer per transfer).
 // Fail fast on a bad transfer instead of the driver's 20 ms default, so an
 // I2C hiccup can't freeze the left half. A normal read takes ~1 ms.
 #define CIRQUE_PINNACLE_TIMEOUT 5
