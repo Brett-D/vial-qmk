@@ -75,6 +75,20 @@ bool builtin_macro_process(uint16_t keycode, keyrecord_t *record) {
     return true;
 }
 
+/* ---- Vial's macro buffer after it shrank ---- */
+
+// QMK plays no macro at all while the buffer's last byte isn't 0 (it takes
+// that for a write in progress). v28 and v29b took bytes off the buffer's end,
+// so the new last byte may hold macro text that used to run on (only if the
+// macros filled nearly the whole buffer): zero it once at start-up. That macro
+// is cut short there anyway (readme). Copilot review, v29c.
+void macros_buffer_end_fix(void) {
+    uint8_t *last = (uint8_t *)(uintptr_t)DYNAMIC_KEYMAP_EEPROM_MAX_ADDR;
+    if (eeprom_read_byte(last) != 0) {
+        eeprom_update_byte(last, 0);
+    }
+}
+
 /* ---- names of Vial's macros ---- */
 
 #define NAMES_EE ((uint8_t *)(uintptr_t)BRETT_MACRO_NAMES_EE_ADDR)

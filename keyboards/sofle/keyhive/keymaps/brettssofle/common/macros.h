@@ -20,3 +20,4 @@ void macro_name_get(uint8_t i, char out[MACRO_NAME_LEN]); // not NUL-terminated 
 bool macro_name_set(uint8_t i, const char *in);
 // Raw HID 0xF6 0x21: [2] 0 get / 1 set, [3] index, [4..15] name -> [2] 0xA4, [3] index, [4..15] name, [16] done.
 void macro_name_raw_hid(uint8_t *data, bool allowed);
+void macros_buffer_end_fix(void); // v29c: the macro buffer's last byte 0 (start-up)

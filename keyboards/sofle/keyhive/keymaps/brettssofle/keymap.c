@@ -240,6 +240,7 @@ void keyboard_post_init_user(void) {
     led_layers_init();
 #endif
     config_mode_init();
+    macros_buffer_end_fix(); // v29c (macros.c)
     if (!is_keyboard_master()) {
         diag_watchdog_start(); // v29: a stuck right half restarts by itself (diag.c)
     }
